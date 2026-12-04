@@ -1,97 +1,84 @@
 # SVEAD: Stochastic Voronoi Ensembles for Anomaly Detection
 
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
+[![License: CC BY-NC-ND 4.0](https://img.shields.io/badge/License-CC%20BY--NC--ND%204.0-lightgrey.svg)](https://creativecommons.org/licenses/by-nc-nd/4.0/)
 [![Python 3.8+](https://img.shields.io/badge/python-3.8+-blue.svg)](https://www.python.org/downloads/)
 [![PyTorch](https://img.shields.io/badge/PyTorch-2.0+-ee4c2c.svg)](https://pytorch.org/)
 
+Official implementation of **Stochastic Voronoi Ensembles for Anomaly Detection** (AAAI 2027).
 
+## Algorithm Overview
 
-## 📊 Algorithm Overview
+SVEAD builds an ensemble of random Voronoi partitions. In each partition, it samples data points as anchors and assigns every point to its nearest anchor. A point is scored by:
 
-SVEAD partitions the feature space using Voronoi tessellation with randomly sampled anchor points. For each test sample, the anomaly score is computed based on:
+1. **Relative position**: its distance to the anchor divided by the largest anchor distance in its cell;
+2. **Cell scale**: the mean anchor distance of its cell divided by the largest mean anchor distance over all cells of all partitions;
+3. **Ensemble averaging**: the product of the two terms, averaged over all partitions.
 
-1. **Relative Position**: Distance to nearest anchor normalized by cell radius
-2. **Cell Scale**: Average scale of the assigned Voronoi cell
-3. **Ensemble Averaging**: Scores averaged across multiple random tessellations
+A cell containing only its anchor gives that anchor a score of 1.
 
-## 🚀 Installation
+## Installation
 
-### Requirements
 ```bash
 pip install torch numpy scikit-learn
 ```
 
-**Minimum versions:**
-- Python >= 3.8
-- PyTorch >= 2.0
-- NumPy >= 1.20
-- scikit-learn >= 1.0 (optional, for evaluation metrics)
+Minimum versions: Python 3.8, PyTorch 2.0, NumPy 1.20, scikit-learn 1.0 (only needed for evaluation).
 
+## Quick Start
 
-## 📖 Quick Start
-
-### Basic Usage
 ```python
 import numpy as np
 from svead import SVEAD
 
-# Generate sample data
-X_train = np.random.randn(10000, 10)  # 10k samples, 10 features
-X_test = np.random.randn(1000, 10)    # 1k test samples
+X = np.random.randn(10000, 10)
 
-# Initialize and fit
-model = SVEAD(max_samples=18, t=100, random_state=42)
-model.fit(X_train)
+model = SVEAD(max_samples=18, n_estimators=256, random_state=42)
+model.fit(X)
 
-# Compute anomaly scores
-scores = model.decision_function(X_test)
+scores = model.decision_function()    # scores of the fitted data
+# scores = model.decision_function(X_new)  # scores of new points
 ```
 
-### With Evaluation
-```python
-from sklearn.metrics import roc_auc_score, average_precision_score
+Higher scores indicate more anomalous points.
 
-# Assuming y_test contains true labels (0: normal, 1: anomaly)
-auc_roc = roc_auc_score(y_test, scores)
-auc_pr = average_precision_score(y_test, scores)
+## Parameters
 
-print(f"AUC-ROC: {auc_roc:.4f}")
-print(f"AUC-PR:  {auc_pr:.4f}")
+| Parameter | Description | Default |
+|-|-|-|
+| `max_samples` | Number of anchors per partition, m | 18 |
+| `n_estimators` | Number of partitions, t | 256 |
+| `random_state` | Random seed for anchor sampling | None |
+
+For large inputs, `decision_function(X, batch_size=10000)` scores points in batches; a smaller `batch_size` uses less memory.
+
+SVEAD runs on CUDA when available and otherwise on CPU. The selected device is stored in `model.device`.
+
+## Reproducing the Paper Results
+
+`reproduce.py` follows the protocol of the paper: features are standardized with `StandardScaler` on all observations, SVEAD uses m = 18 and t = 256, each dataset is fitted and scored on all of its observations, labels are used only for evaluation, and AUC-ROC and AUC-PR (average precision) are averaged over the seeds 42, 123, 456, 789 and 1024.
+
+```bash
+python reproduce.py                          # downloads and runs 14 small ADBench datasets
+python reproduce.py --data_dir path/to/npz   # runs on all ADBench .npz files in a folder
 ```
 
-## 🎛️ Parameters
-```python
-SVEAD(
-    max_samples=18,      # Number of anchor points per tessellation
-    t=100,                # Number of ensemble tessellations
-    random_state=None     # Random seed for reproducibility
-)
+Datasets are from [ADBench](https://github.com/Minqi824/ADBench). Results on CPU and GPU may differ in the fourth decimal on very small datasets because of floating-point differences.
+
+## Demo
+
+`demo.ipynb` reproduces the anomaly score heatmaps on calligraphy pixel data, comparing iNNE, ADERH and SVEAD.
+
+## Citation
+
+```bibtex
+@inproceedings{cao2027stochastic,
+  title={Stochastic Voronoi Ensembles for Anomaly Detection},
+  author={Cao, Yang and Yang, Sikun and Li, Zhong and Yang, Yujiu},
+  booktitle={Proceedings of the AAAI Conference on Artificial Intelligence},
+  year={2027}
+}
 ```
 
-### Parameter Guidelines
+## License
 
-| Parameter | Description | Typical Range | Impact |
-|-----------|-------------|---------------|--------|
-| `max_samples` | Anchor points per tessellation | 4-512 | Higher = finer granularity, more memory |
-| `n_estimators` | Number of tessellations | 20-200 | Higher = more stable, slower |
-| `random_state` | Random seed | Any int | For reproducibility |
-
-### Batch Processing for Large Datasets
-```python
-# For very large test sets, adjust batch_size
-scores = model.decision_function(X_test, batch_size=50000)  # Smaller batches = less memory
-```
-
-### Device Selection
-```python
-# SVEAD automatically selects the best available device
-# Priority: CUDA > MPS (Apple Silicon) > CPU
-
-# Check which device is being used
-print(f"Using device: {model.device}")
-```
-
-## 📄 License
-
-
-This project is licensed under the CC BY-NC-ND 4.0 - see the [LICENSE](LICENSE) file for details.
+This project is licensed under CC BY-NC-ND 4.0. See the [LICENSE](LICENSE) file for details.

@@ -2,7 +2,14 @@ import numpy as np
 import torch
 
 class SVEAD:
-    def __init__(self, max_samples=16, n_estimators=100, random_state=None):
+    """Stochastic Voronoi Ensembles for Anomaly Detection (AAAI 2027).
+
+    max_samples:  number of anchors m per partition (paper default 18)
+    n_estimators: number of partitions t (paper default 256)
+    random_state: seed for anchor sampling
+    Higher scores indicate more anomalous points.
+    """
+    def __init__(self, max_samples=18, n_estimators=256, random_state=None):
         self.max_samples = max_samples
         self.t = n_estimators
         self.random_state = random_state
